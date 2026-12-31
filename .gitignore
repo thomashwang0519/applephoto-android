@@ -26,6 +26,16 @@ android/captures/
 *.aab
 *.ap_
 *.dex
+.cxx/
+.externalNativeBuild/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Logs
+*.log
 
 # Signing / secrets
 *.jks
@@ -34,3 +44,8 @@ android/captures/
 *.pem
 .env
 .env.*
+keystore.properties
+signing.properties
+google-services.json
+GoogleService-Info.plist
+auth.json

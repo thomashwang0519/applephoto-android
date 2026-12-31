@@ -55,3 +55,7 @@ gradle wrapper
 ./gradlew testDebugUnitTest assembleDebug
 # 생성된 APK: android/app/build/outputs/apk/debug/app-debug.apk
 ```
+
+## 서드파티 라이선스
+
+- [Pretendard](https://github.com/orioncactus/pretendard) 폰트 — SIL Open Font License 1.1 ([licenses/Pretendard-OFL.txt](licenses/Pretendard-OFL.txt))
