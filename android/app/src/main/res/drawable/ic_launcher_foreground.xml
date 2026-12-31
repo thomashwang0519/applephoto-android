@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Apple Photos inspired multicolor flower petals -->
+    <path android:fillColor="#FF9500" android:pathData="M54,24 A9,9 0 0,1 63,33 L63,46 A9,9 0 0,1 45,46 L45,33 A9,9 0 0,1 54,24 Z" />
+    <path android:fillColor="#FFCC00" android:pathData="M75,33 A9,9 0 0,1 75,45 L65,55 A9,9 0 0,1 53,43 L63,33 A9,9 0 0,1 75,33 Z" />
+    <path android:fillColor="#34C759" android:pathData="M84,54 A9,9 0 0,1 75,63 L62,63 A9,9 0 0,1 62,45 L75,45 A9,9 0 0,1 84,54 Z" />
+    <path android:fillColor="#32ADE6" android:pathData="M75,75 A9,9 0 0,1 63,75 L53,65 A9,9 0 0,1 65,53 L75,63 A9,9 0 0,1 75,75 Z" />
+    <path android:fillColor="#007AFF" android:pathData="M54,84 A9,9 0 0,1 45,75 L45,62 A9,9 0 0,1 63,62 L63,75 A9,9 0 0,1 54,84 Z" />
+    <path android:fillColor="#AF52DE" android:pathData="M33,75 A9,9 0 0,1 33,63 L43,53 A9,9 0 0,1 55,65 L45,75 A9,9 0 0,1 33,75 Z" />
+    <path android:fillColor="#FF2D55" android:pathData="M24,54 A9,9 0 0,1 33,45 L46,45 A9,9 0 0,1 46,63 L33,63 A9,9 0 0,1 24,54 Z" />
+    <path android:fillColor="#FF3B30" android:pathData="M33,33 A9,9 0 0,1 45,33 L55,43 A9,9 0 0,1 43,55 L33,45 A9,9 0 0,1 33,33 Z" />
+</vector>

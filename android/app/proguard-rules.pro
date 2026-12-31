@@ -1,0 +1,5 @@
+-keepattributes *Annotation*,InnerClasses
+-dontnote kotlinx.serialization.AnnotationsKt
+-keepclassmembers class kotlinx.serialization.json.** { *; }
+-keep @kotlinx.serialization.Serializable class com.applephotos.android.** { *; }
+-keepclassmembers class com.applephotos.android.**$$serializer { *; }
