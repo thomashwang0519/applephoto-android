@@ -426,8 +426,8 @@ private fun MacPhotosRootApp(vm: MainViewModel) {
             initialTailscaleHost = settings.tailscaleHost,
             initialPort = settings.port,
             parseQr = vm::parseQrPayload,
-            onPair = { lan, ts, port, pin ->
-                vm.pairServer(lan, ts, port, pin) {
+            onPair = { lan, ts, port, pin, certFp ->
+                vm.pairServer(lan, ts, port, pin, certFp) {
                     showPairingSheet = false
                 }
             },

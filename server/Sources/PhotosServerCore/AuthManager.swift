@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import Network
 import CoreImage
 import Darwin
 
@@ -41,6 +42,7 @@ private struct PersistedAuthState: Codable {
 public final class AuthManager {
     private let lock = NSLock()
     private let storageURL: URL
+    public let tlsManager: TLSIdentityManager
     private var state: PersistedAuthState
     private(set) public var currentPin: String
     private var failedAttempts: Int = 0
@@ -56,6 +58,7 @@ public final class AuthManager {
         }
         try? FileManager.default.createDirectory(at: baseDir, withIntermediateDirectories: true)
         self.storageURL = baseDir.appendingPathComponent("auth.json")
+        self.tlsManager = TLSIdentityManager(storageDirectory: baseDir)
         self.currentPin = Self.generateSixDigitPin()
 
         if let data = try? Data(contentsOf: storageURL),
@@ -78,6 +81,14 @@ public final class AuthManager {
         lock.lock()
         defer { lock.unlock() }
         return state.libraryId
+    }
+
+    public var tlsCertificateFingerprint: String {
+        tlsManager.certificateFingerprint
+    }
+
+    public func makeTLSOptions() -> NWProtocolTLS.Options {
+        tlsManager.makeTLSOptions()
     }
 
     public var pairedDevices: [PairedDevice] {

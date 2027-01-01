@@ -72,10 +72,13 @@ class BonjourScanner(context: Context) {
                         @Suppress("DEPRECATION")
                         val hostAddress = resolved.host?.hostAddress
                         if (!hostAddress.isNullOrBlank() && !hostAddress.contains("%")) {
+                            val rawFp = resolved.attributes["fp"]?.let { String(it, Charsets.UTF_8) }
+                            val cleanFp = CertificatePinVerifier.normalizeFingerprint(rawFp).ifEmpty { null }
                             found[resolved.serviceName] = DiscoveredServer(
                                 name = resolved.serviceName,
                                 host = hostAddress,
-                                port = resolved.port
+                                port = resolved.port,
+                                certFingerprint = cleanFp
                             )
                             emitSnapshot()
                         }
@@ -116,10 +119,13 @@ class BonjourScanner(context: Context) {
                                     ip.isNotBlank() && !ip.contains("%")
                                 }
                             val hostAddress = ipv4?.hostAddress ?: return
+                            val rawFp = serviceInfo.attributes["fp"]?.let { String(it, Charsets.UTF_8) }
+                            val cleanFp = CertificatePinVerifier.normalizeFingerprint(rawFp).ifEmpty { null }
                             found[serviceInfo.serviceName] = DiscoveredServer(
                                 name = serviceInfo.serviceName,
                                 host = hostAddress,
-                                port = serviceInfo.port
+                                port = serviceInfo.port,
+                                certFingerprint = cleanFp
                             )
                             emitSnapshot()
                         }

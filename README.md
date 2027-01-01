@@ -7,6 +7,7 @@
 - `server/` — **macOS 상단 메뉴바 사진 서버 (`MacPhotosServer.app`, Swift 네이티브)**
   - 외부 패키지 의존성 0개 (`Photos`, `Network`, `SQLite3`, `CoreImage`, `ServiceManagement`)
   - 로컬 Wi-Fi 자동 탐색(`Bonjour _applephotos._tcp`) + `Tailscale` IP 자동 감지
+  - 자체 서명 TLS(`HTTPS`, ECDSA P-256) 암호화 전송 + SHA-256 인증서 지문 고정(Certificate Pinning, 안드로이드 평문 HTTP 비활성화)
   - QR 코드 & 6자리 일회용 PIN 페어링 → Bearer 토큰 인증
   - `PHPersistentChangeToken` 기반 고속 증분 동기화, JPEG 썸네일 디스크 캐시, 원본 EXIF 다운로드, Live Photo 비디오 스트림, HTTP `206 Partial Content` 동영상 스트리밍
   - 공식 `PhotoKit` 기반 즐겨찾기, 앨범 생성·편집, 사진 삭제('최근 삭제된 항목' 이동), 대용량 스트리밍 업로드

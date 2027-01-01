@@ -297,14 +297,17 @@ public final class PhotosHTTPServer {
         tcpOptions.keepaliveCount = 3
         tcpOptions.noDelay = true
 
-        let params = NWParameters(tls: nil, tcp: tcpOptions)
+        let tlsOptions = authManager.makeTLSOptions()
+        let params = NWParameters(tls: tlsOptions, tcp: tcpOptions)
         params.allowLocalEndpointReuse = true
         let newListener = try NWListener(using: params, on: nwPort)
 
         let txtRecord = NWTXTRecord([
-            "v": "2",
+            "v": "3",
+            "tls": "1",
             "name": serverName,
-            "lib": String(authManager.libraryId.prefix(16))
+            "lib": String(authManager.libraryId.prefix(16)),
+            "fp": authManager.tlsCertificateFingerprint
         ])
         newListener.service = NWListener.Service(name: serverName, type: "_applephotos._tcp", txtRecord: txtRecord)
 
@@ -542,7 +545,8 @@ public final class PhotosHTTPServer {
                     lanHost: addrs.lanIP,
                     tailscaleHost: addrs.tailscaleIP,
                     photosAuthorized: photoService.isAuthorized,
-                    libraryVersion: photoService.libraryVersion
+                    libraryVersion: photoService.libraryVersion,
+                    certFingerprint: authManager.tlsCertificateFingerprint
                 )
             )
             return
@@ -559,7 +563,12 @@ public final class PhotosHTTPServer {
                 sendJSON(
                     connection: connection,
                     status: 200,
-                    body: PairResponse(token: token, serverName: serverName, libraryId: authManager.libraryId)
+                    body: PairResponse(
+                        token: token,
+                        serverName: serverName,
+                        libraryId: authManager.libraryId,
+                        certFingerprint: authManager.tlsCertificateFingerprint
+                    )
                 )
             case .failure(.invalidPin):
                 sendJSON(connection: connection, status: 401, body: ErrorResponse(error: "PIN 번호가 일치하지 않습니다."))
@@ -603,7 +612,8 @@ public final class PhotosHTTPServer {
                     libraryVersion: photoService.libraryVersion,
                     assetCount: photoService.quickAssetCount(),
                     serverTimeMs: Int64(Date().timeIntervalSince1970 * 1000),
-                    activeLiveClients: activeLiveClientCount
+                    activeLiveClients: activeLiveClientCount,
+                    certFingerprint: authManager.tlsCertificateFingerprint
                 )
                 sendJSON(connection: connection, status: 200, body: resp)
 

@@ -21,6 +21,7 @@ final class ServerViewModel: ObservableObject {
 
     let port: UInt16 = 8765
     let serverName: String
+    var certFingerprint: String { authManager.tlsCertificateFingerprint }
     private let authManager: AuthManager
     private let photoService: PhotoLibraryService
     private let server: PhotosHTTPServer
@@ -161,7 +162,8 @@ final class ServerViewModel: ObservableObject {
             host: lanIP,
             tailscaleHost: tailscaleIP,
             port: port,
-            pin: currentPin
+            pin: currentPin,
+            certFingerprint: authManager.tlsCertificateFingerprint
         )
         if let cgImage = NetworkDiscovery.makePairingQRImage(payload: payload) {
             qrImage = NSImage(cgImage: cgImage, size: NSSize(width: 170, height: 170))
@@ -235,6 +237,12 @@ struct MenuBarPopoverView: View {
                             .font(.system(.caption, design: .monospaced))
                             .textSelection(.enabled)
                     }
+                }
+                LabeledContent("전송 보안") {
+                    Text("HTTPS · 지문 \(String(vm.certFingerprint.prefix(12)))")
+                        .font(.system(.caption2, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
                 }
                 LabeledContent("페어링된 기기") {
                     Text("\(vm.pairedDevices.count)대")

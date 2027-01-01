@@ -216,6 +216,16 @@ fun ConnectionStatusSheet(
                     )
                     HorizontalDivider(color = colors.separator)
                     StatusDetailRow(
+                        label = "전송 암호화",
+                        value = if (settings.hasPinnedCertificate) {
+                            "HTTPS · 인증서 고정 (${settings.certFingerprint.take(12)})"
+                        } else {
+                            "재페어링 필요"
+                        },
+                        valueColor = if (settings.hasPinnedCertificate) Color(0xFF34C759) else colors.secondaryText
+                    )
+                    HorizontalDivider(color = colors.separator)
+                    StatusDetailRow(
                         label = "연결 경로",
                         value = when (status.route) {
                             ConnectionRoute.LAN -> "로컬 Wi-Fi (${status.activeHost})"

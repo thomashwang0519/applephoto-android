@@ -49,3 +49,6 @@ signing.properties
 google-services.json
 GoogleService-Info.plist
 auth.json
+tls_cert.der
+tls_key.x963
+tls_meta.json

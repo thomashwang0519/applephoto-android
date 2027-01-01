@@ -53,8 +53,12 @@ import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.cert.CertificateException
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import javax.net.ssl.SSLException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 class PhotosRepository(
     private val context: Context,
@@ -355,6 +359,17 @@ class PhotosRepository(
                 updateStatus { ConnectionStatus(phase = ConnectionPhase.UNPAIRED) }
                 return
             }
+            if (!s.hasPinnedCertificate) {
+                updateStatus { cur ->
+                    cur.copy(
+                        phase = ConnectionPhase.AUTH_EXPIRED,
+                        isLiveStreamConnected = false,
+                        errorMessage = "HTTPS 보안 연결이 적용되었습니다. 맥 메뉴바 QR 코드로 다시 한 번 페어링해 주세요."
+                    )
+                }
+                reconnectNudge.first()
+                continue
+            }
 
             updateStatus { cur ->
                 cur.copy(
@@ -518,7 +533,14 @@ class PhotosRepository(
 
     private fun diagnoseNetworkError(err: Throwable, s: AppSettings): String {
         val hasTailscale = s.tailscaleHost.isNotBlank()
+        val isCertMismatch = err is SSLPeerUnverifiedException ||
+            err is CertificateException ||
+            (err is SSLHandshakeException && err.cause is CertificateException)
+        if (isCertMismatch) {
+            return "맥 서버의 보안 인증서가 변경되었거나 일치하지 않습니다. 맥 메뉴바 QR 코드로 다시 페어링해 주세요."
+        }
         return when (err) {
+            is SSLException -> "맥 서버와 보안(HTTPS) 연결 중 오류가 발생했습니다. 맥에서 최신 MacPhotosServer를 실행 중인지 확인하세요."
             is SocketTimeoutException -> if (hasTailscale) {
                 "맥 서버 응답 시간 초과 — Mac이 깨어 있고 MacPhotosServer와 Tailscale이 실행 중인지 확인하세요."
             } else {
@@ -548,7 +570,8 @@ class PhotosRepository(
         lanHost: String,
         tailscaleHost: String?,
         port: Int,
-        pin: String
+        pin: String,
+        expectedCertFingerprint: String? = null
     ): Result<String> = runCatching {
         val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
         val deviceId = settingsStore.getOrCreateDeviceId()
@@ -556,16 +579,20 @@ class PhotosRepository(
         require(primaryHost.isNotBlank()) { "서버 주소를 입력해 주세요." }
 
         var usedTailscale = lanHost.isBlank()
-        val resp = try {
-            apiClient.pair(primaryHost, port, pin, deviceName, deviceId)
+        val verified = try {
+            apiClient.pair(primaryHost, port, pin, deviceName, deviceId, expectedCertFingerprint)
         } catch (e: Exception) {
-            if (!tailscaleHost.isNullOrBlank() && tailscaleHost != primaryHost) {
+            val isCertPinFailure = e is SSLPeerUnverifiedException ||
+                e is CertificateException ||
+                e.cause is CertificateException
+            if (!isCertPinFailure && !tailscaleHost.isNullOrBlank() && tailscaleHost != primaryHost) {
                 usedTailscale = true
-                apiClient.pair(tailscaleHost, port, pin, deviceName, deviceId)
+                apiClient.pair(tailscaleHost, port, pin, deviceName, deviceId, expectedCertFingerprint)
             } else {
                 throw e
             }
         }
+        val resp = verified.response
 
         settingsStore.savePairing(
             serverName = resp.serverName,
@@ -573,7 +600,8 @@ class PhotosRepository(
             tailscaleHost = tailscaleHost,
             port = port,
             token = resp.token,
-            libraryId = resp.libraryId
+            libraryId = resp.libraryId,
+            certFingerprint = verified.pinnedCertFingerprint
         )
         if (usedTailscale && !tailscaleHost.isNullOrBlank()) {
             settingsStore.setPreferTailscale(true)
@@ -624,6 +652,19 @@ class PhotosRepository(
                 val currentSettings = settingsStore.settings.value
                 if (!currentSettings.isPaired) {
                     lastResult = Result.success(Unit)
+                    break
+                }
+                if (!currentSettings.hasPinnedCertificate) {
+                    val msg = "HTTPS 보안 연결이 적용되었습니다. 맥 메뉴바 QR 코드로 다시 한 번 페어링해 주세요."
+                    updateStatus { cur ->
+                        cur.copy(
+                            phase = ConnectionPhase.AUTH_EXPIRED,
+                            isSyncing = false,
+                            isLiveStreamConnected = false,
+                            errorMessage = msg
+                        )
+                    }
+                    lastResult = Result.failure(SSLPeerUnverifiedException(msg))
                     break
                 }
 

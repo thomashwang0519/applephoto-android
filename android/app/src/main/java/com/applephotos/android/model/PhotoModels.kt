@@ -5,19 +5,20 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ServerInfoResponse(
     val serverName: String,
-    val version: String = "1.0.0",
+    val version: String = "1.2.0",
     val pairingRequired: Boolean = true,
     val libraryId: String? = null,
     val lanHost: String? = null,
     val tailscaleHost: String? = null,
     val photosAuthorized: Boolean? = null,
-    val libraryVersion: Long? = null
+    val libraryVersion: Long? = null,
+    val certFingerprint: String? = null
 )
 
 @Serializable
 data class ServerStatusResponse(
     val serverName: String,
-    val version: String = "1.1.0",
+    val version: String = "1.2.0",
     val libraryId: String = "",
     val photosAuthorized: Boolean = true,
     val lanHost: String = "",
@@ -26,7 +27,8 @@ data class ServerStatusResponse(
     val libraryVersion: Long = 0L,
     val assetCount: Int = 0,
     val serverTimeMs: Long = 0L,
-    val activeLiveClients: Int = 0
+    val activeLiveClients: Int = 0,
+    val certFingerprint: String? = null
 )
 
 @Serializable
@@ -47,7 +49,8 @@ data class PairRequest(
 data class PairResponse(
     val token: String,
     val serverName: String,
-    val libraryId: String
+    val libraryId: String,
+    val certFingerprint: String? = null
 )
 
 @Serializable
@@ -56,7 +59,8 @@ data class QRPairingPayload(
     val host: String,
     val tailscaleHost: String? = null,
     val port: Int = 8765,
-    val pin: String
+    val pin: String,
+    val certFingerprint: String? = null
 )
 
 @Serializable
@@ -289,7 +293,8 @@ data class UnifiedPhoto(
 data class DiscoveredServer(
     val name: String,
     val host: String,
-    val port: Int
+    val port: Int,
+    val certFingerprint: String? = null
 )
 
 enum class ConnectionPhase {

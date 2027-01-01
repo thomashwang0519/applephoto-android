@@ -9,16 +9,18 @@ public struct ServerInfoResponse: Codable {
     public let tailscaleHost: String?
     public let photosAuthorized: Bool?
     public let libraryVersion: Int64?
+    public let certFingerprint: String?
 
     public init(
         serverName: String,
-        version: String = "1.1.0",
+        version: String = "1.2.0",
         pairingRequired: Bool = true,
         libraryId: String? = nil,
         lanHost: String? = nil,
         tailscaleHost: String? = nil,
         photosAuthorized: Bool? = nil,
-        libraryVersion: Int64? = nil
+        libraryVersion: Int64? = nil,
+        certFingerprint: String? = nil
     ) {
         self.serverName = serverName
         self.version = version
@@ -28,6 +30,7 @@ public struct ServerInfoResponse: Codable {
         self.tailscaleHost = tailscaleHost
         self.photosAuthorized = photosAuthorized
         self.libraryVersion = libraryVersion
+        self.certFingerprint = certFingerprint
     }
 }
 
@@ -43,10 +46,11 @@ public struct ServerStatusResponse: Codable {
     public let assetCount: Int
     public let serverTimeMs: Int64
     public let activeLiveClients: Int
+    public let certFingerprint: String?
 
     public init(
         serverName: String,
-        version: String = "1.1.0",
+        version: String = "1.2.0",
         libraryId: String,
         photosAuthorized: Bool,
         lanHost: String,
@@ -55,7 +59,8 @@ public struct ServerStatusResponse: Codable {
         libraryVersion: Int64,
         assetCount: Int,
         serverTimeMs: Int64,
-        activeLiveClients: Int
+        activeLiveClients: Int,
+        certFingerprint: String? = nil
     ) {
         self.serverName = serverName
         self.version = version
@@ -68,6 +73,7 @@ public struct ServerStatusResponse: Codable {
         self.assetCount = assetCount
         self.serverTimeMs = serverTimeMs
         self.activeLiveClients = activeLiveClients
+        self.certFingerprint = certFingerprint
     }
 }
 
@@ -124,6 +130,14 @@ public struct PairResponse: Codable {
     public let token: String
     public let serverName: String
     public let libraryId: String
+    public let certFingerprint: String?
+
+    public init(token: String, serverName: String, libraryId: String, certFingerprint: String? = nil) {
+        self.token = token
+        self.serverName = serverName
+        self.libraryId = libraryId
+        self.certFingerprint = certFingerprint
+    }
 }
 
 public struct QRPairingPayload: Codable {
@@ -132,13 +146,22 @@ public struct QRPairingPayload: Codable {
     public let tailscaleHost: String?
     public let port: UInt16
     public let pin: String
+    public let certFingerprint: String?
 
-    public init(name: String, host: String, tailscaleHost: String?, port: UInt16, pin: String) {
+    public init(
+        name: String,
+        host: String,
+        tailscaleHost: String?,
+        port: UInt16,
+        pin: String,
+        certFingerprint: String? = nil
+    ) {
         self.name = name
         self.host = host
         self.tailscaleHost = tailscaleHost
         self.port = port
         self.pin = pin
+        self.certFingerprint = certFingerprint
     }
 }
 

@@ -1,5 +1,7 @@
 import XCTest
 import Network
+import Security
+import CryptoKit
 @testable import PhotosServerCore
 
 final class PhotosServerTests: XCTestCase {
@@ -74,8 +76,104 @@ final class PhotosServerTests: XCTestCase {
         XCTAssertFalse(NetworkDiscovery.isTailscaleCGNAT("100.128.0.1"))
         XCTAssertFalse(NetworkDiscovery.isTailscaleCGNAT("192.168.0.15"))
 
-        let payload = QRPairingPayload(name: "TestMac", host: "192.168.0.10", tailscaleHost: "100.90.1.2", port: 8765, pin: "123456")
+        let payload = QRPairingPayload(
+            name: "TestMac",
+            host: "192.168.0.10",
+            tailscaleHost: "100.90.1.2",
+            port: 8765,
+            pin: "123456",
+            certFingerprint: String(repeating: "a1b2c3d4", count: 8)
+        )
         XCTAssertNotNil(NetworkDiscovery.makePairingQRImage(payload: payload))
+    }
+
+    func testTLSIdentityPersistencePermissionsAndPinnedHTTPSHandshake() async throws {
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("tls_test_\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let auth1 = AuthManager(storageDirectory: tempDir)
+        let fp1 = auth1.tlsCertificateFingerprint
+        XCTAssertEqual(fp1.count, 64)
+        XCTAssertEqual(TLSIdentityManager.normalizeFingerprint(fp1.uppercased()), fp1)
+
+        // Verify 0600 POSIX permissions on persisted private key and certificate
+        let keyPath = tempDir.appendingPathComponent("tls_key.x963").path
+        let certPath = tempDir.appendingPathComponent("tls_cert.der").path
+        let keyPerms = (try FileManager.default.attributesOfItem(atPath: keyPath)[.posixPermissions] as? NSNumber)?.uint16Value
+        let certPerms = (try FileManager.default.attributesOfItem(atPath: certPath)[.posixPermissions] as? NSNumber)?.uint16Value
+        XCTAssertEqual(keyPerms, 0o600)
+        XCTAssertEqual(certPerms, 0o600)
+
+        // Reloading from the same directory preserves the pinned certificate identity
+        let auth2 = AuthManager(storageDirectory: tempDir)
+        XCTAssertEqual(auth2.tlsCertificateFingerprint, fp1)
+
+        // Start a real TLS NWListener and verify pinned HTTPS succeeds while mismatched fingerprint rejects
+        let queue = DispatchQueue(label: "test.tls.nwlistener")
+        let params = NWParameters(tls: auth2.makeTLSOptions(), tcp: NWProtocolTCP.Options())
+        let listener = try NWListener(using: params, on: .any)
+        let readyExp = expectation(description: "TLS listener ready")
+        listener.stateUpdateHandler = { state in
+            if case .ready = state { readyExp.fulfill() }
+        }
+        listener.newConnectionHandler = { conn in
+            conn.start(queue: queue)
+            conn.receive(minimumIncompleteLength: 1, maximumLength: 16_384) { _, _, _, _ in
+                let body = #"{"ok":true}"#
+                let resp = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\nConnection: close\r\n\r\n\(body)"
+                conn.send(content: Data(resp.utf8), completion: .contentProcessed { _ in conn.cancel() })
+            }
+        }
+        listener.start(queue: queue)
+        await fulfillment(of: [readyExp], timeout: 5.0)
+        defer { listener.cancel() }
+
+        let port = try XCTUnwrap(listener.port?.rawValue)
+        let url = URL(string: "https://127.0.0.1:\(port)/api/info")!
+
+        final class PinningSessionDelegate: NSObject, URLSessionDelegate {
+            let expectedFingerprint: String
+            init(expectedFingerprint: String) { self.expectedFingerprint = expectedFingerprint }
+            func urlSession(
+                _ session: URLSession,
+                didReceive challenge: URLAuthenticationChallenge,
+                completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+            ) {
+                guard let trust = challenge.protectionSpace.serverTrust,
+                      let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
+                      let leaf = chain.first else {
+                    return completionHandler(.cancelAuthenticationChallenge, nil)
+                }
+                let actual = TLSIdentityManager.sha256Hex(SecCertificateCopyData(leaf) as Data)
+                if actual == expectedFingerprint {
+                    completionHandler(.useCredential, URLCredential(trust: trust))
+                } else {
+                    completionHandler(.cancelAuthenticationChallenge, nil)
+                }
+            }
+        }
+
+        let validSession = URLSession(
+            configuration: .ephemeral,
+            delegate: PinningSessionDelegate(expectedFingerprint: fp1),
+            delegateQueue: nil
+        )
+        let (data, resp) = try await validSession.data(from: url)
+        XCTAssertEqual((resp as? HTTPURLResponse)?.statusCode, 200)
+        XCTAssertEqual(String(data: data, encoding: .utf8), #"{"ok":true}"#)
+
+        let wrongFp = String(repeating: "0", count: 64)
+        let wrongSession = URLSession(
+            configuration: .ephemeral,
+            delegate: PinningSessionDelegate(expectedFingerprint: wrongFp),
+            delegateQueue: nil
+        )
+        do {
+            _ = try await wrongSession.data(from: url)
+            XCTFail("HTTPS request with mismatched certificate fingerprint must be rejected")
+        } catch {
+            // Expected TLS cancellation error
+        }
     }
 
     func testAndroidJSONContractRoundTrip() throws {

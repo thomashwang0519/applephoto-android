@@ -262,11 +262,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // Pairing
     fun parseQrPayload(raw: String): QRPairingPayload? = repository.parseQrPayload(raw)
 
-    fun pairServer(lanHost: String, tailscaleHost: String?, port: Int, pin: String, onSuccess: () -> Unit) {
+    fun pairServer(
+        lanHost: String,
+        tailscaleHost: String?,
+        port: Int,
+        pin: String,
+        certFingerprint: String? = null,
+        onSuccess: () -> Unit
+    ) {
         viewModelScope.launch {
-            repository.pairWithServer(lanHost, tailscaleHost, port, pin)
+            repository.pairWithServer(lanHost, tailscaleHost, port, pin, certFingerprint)
                 .onSuccess { name ->
-                    _toastEvents.tryEmit("$name 보관함과 연결되었습니다.")
+                    _toastEvents.tryEmit("$name 보관함과 보안 연결되었습니다.")
                     onSuccess()
                 }
                 .onFailure { err ->

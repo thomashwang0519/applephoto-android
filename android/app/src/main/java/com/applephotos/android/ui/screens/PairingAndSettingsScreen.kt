@@ -78,7 +78,7 @@ fun PairingModalSheet(
     initialTailscaleHost: String,
     initialPort: Int,
     parseQr: (String) -> QRPairingPayload?,
-    onPair: (lanHost: String, tailscaleHost: String?, port: Int, pin: String) -> Unit,
+    onPair: (lanHost: String, tailscaleHost: String?, port: Int, pin: String, certFingerprint: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = LocalAppleColors.current
@@ -131,7 +131,7 @@ fun PairingModalSheet(
                             tailscaleHost = parsed.tailscaleHost ?: ""
                             portText = parsed.port.toString()
                             pin = parsed.pin
-                            onPair(parsed.host, parsed.tailscaleHost, parsed.port, parsed.pin)
+                            onPair(parsed.host, parsed.tailscaleHost, parsed.port, parsed.pin, parsed.certFingerprint)
                         }
                     }
                 )
@@ -238,7 +238,11 @@ fun PairingModalSheet(
                     enabled = (host.isNotBlank() || tailscaleHost.isNotBlank()) && pin.length == 6,
                     onClick = {
                         val port = portText.toIntOrNull() ?: 8765
-                        onPair(host.trim(), tailscaleHost.trim().ifBlank { null }, port, pin.trim())
+                        val cleanHost = host.trim()
+                        val bonjourFp = discoveredServers.firstOrNull {
+                            cleanHost.isNotBlank() && it.host.equals(cleanHost, ignoreCase = true) && it.port == port
+                        }?.certFingerprint
+                        onPair(cleanHost, tailscaleHost.trim().ifBlank { null }, port, pin.trim(), bonjourFp)
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentBlue),
                     shape = RoundedCornerShape(12.dp),

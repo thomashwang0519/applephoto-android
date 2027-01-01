@@ -3,6 +3,7 @@ package com.applephotos.android.data.local
 import android.content.Context
 import android.content.SharedPreferences
 import android.provider.Settings
+import com.applephotos.android.data.network.CertificatePinVerifier
 import com.applephotos.android.model.GridDensity
 import com.applephotos.android.model.SortDirection
 import com.applephotos.android.model.ThemePreference
@@ -19,6 +20,7 @@ data class AppSettings(
     val preferTailscale: Boolean = false,
     val port: Int = 8765,
     val bearerToken: String = "",
+    val certFingerprint: String = "",
     val syncToken: String = "",
     val lastSyncedAtMs: Long = 0L,
     val sortDirection: SortDirection = SortDirection.NEWEST_TOP,
@@ -30,6 +32,9 @@ data class AppSettings(
 ) {
     val isPaired: Boolean
         get() = bearerToken.isNotBlank() && activeHost.isNotBlank()
+
+    val hasPinnedCertificate: Boolean
+        get() = certFingerprint.length == 64
 
     val activeHost: String
         get() = if (preferTailscale && tailscaleHost.isNotBlank()) {
@@ -90,6 +95,7 @@ class SettingsStore(context: Context) {
             preferTailscale = prefs.getBoolean("prefer_tailscale", false),
             port = prefs.getInt("port", 8765),
             bearerToken = prefs.getString("bearer_token", "") ?: "",
+            certFingerprint = CertificatePinVerifier.normalizeFingerprint(prefs.getString("cert_fingerprint", "")),
             syncToken = prefs.getString("sync_token", "") ?: "",
             lastSyncedAtMs = prefs.getLong("last_synced_at_ms", 0L),
             sortDirection = runCatching { SortDirection.valueOf(sortName) }.getOrDefault(SortDirection.NEWEST_TOP),
@@ -107,7 +113,8 @@ class SettingsStore(context: Context) {
         tailscaleHost: String?,
         port: Int,
         token: String,
-        libraryId: String = ""
+        libraryId: String = "",
+        certFingerprint: String = ""
     ) {
         prefs.edit()
             .putString("server_name", serverName)
@@ -116,6 +123,7 @@ class SettingsStore(context: Context) {
             .putString("tailscale_host", (tailscaleHost ?: "").trim())
             .putInt("port", port)
             .putString("bearer_token", token)
+            .putString("cert_fingerprint", CertificatePinVerifier.normalizeFingerprint(certFingerprint))
             .putString("sync_token", "")
             .putLong("last_synced_at_ms", 0L)
             .apply()
@@ -125,6 +133,7 @@ class SettingsStore(context: Context) {
     fun unpair() {
         prefs.edit()
             .remove("bearer_token")
+            .remove("cert_fingerprint")
             .remove("sync_token")
             .remove("library_id")
             .remove("last_synced_at_ms")

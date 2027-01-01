@@ -49,6 +49,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import javax.net.ssl.SSLPeerUnverifiedException
 
 class ApiHttpException(
     val statusCode: Int,
@@ -61,6 +63,11 @@ data class RouteProbeResult(
     val port: Int,
     val latencyMs: Long,
     val status: ServerStatusResponse
+)
+
+data class VerifiedPairResult(
+    val response: PairResponse,
+    val pinnedCertFingerprint: String
 )
 
 class PhotosApiClient(private val settingsStore: SettingsStore) {
@@ -97,7 +104,11 @@ class PhotosApiClient(private val settingsStore: SettingsStore) {
 
         val builder = original.newBuilder().removeHeader(HEADER_PIN_HOST)
 
-        if (s.bearerToken.isNotBlank() && original.header("Authorization") == null) {
+        if (s.bearerToken.isNotBlank() &&
+            s.hasPinnedCertificate &&
+            original.url.isHttps &&
+            original.header("Authorization") == null
+        ) {
             builder.header("Authorization", "Bearer ${s.bearerToken}")
         }
 
@@ -129,6 +140,7 @@ class PhotosApiClient(private val settingsStore: SettingsStore) {
         .readTimeout(120, TimeUnit.SECONDS)
         .writeTimeout(120, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
+        .applyPinnedServerTls { settingsStore.settings.value.certFingerprint }
         .addInterceptor(buildAuthAndRoutingInterceptor())
         .build()
 
@@ -137,6 +149,7 @@ class PhotosApiClient(private val settingsStore: SettingsStore) {
         .readTimeout(3500, TimeUnit.MILLISECONDS)
         .writeTimeout(3500, TimeUnit.MILLISECONDS)
         .retryOnConnectionFailure(false)
+        .applyPinnedServerTls { settingsStore.settings.value.certFingerprint }
         .addInterceptor(buildAuthAndRoutingInterceptor())
         .build()
 
@@ -145,6 +158,7 @@ class PhotosApiClient(private val settingsStore: SettingsStore) {
         .readTimeout(35, TimeUnit.SECONDS) // Matches server 15s SSE heartbeat to detect dropped sockets fast
         .writeTimeout(10, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
+        .applyPinnedServerTls { settingsStore.settings.value.certFingerprint }
         .addInterceptor(buildAuthAndRoutingInterceptor())
         .build()
 
@@ -153,7 +167,7 @@ class PhotosApiClient(private val settingsStore: SettingsStore) {
         val host = hostOverride ?: currentEffectiveHost()
         val port = portOverride ?: s.port
         val formattedHost = if (host.contains(":") && !host.startsWith("[")) "[$host]" else host
-        return "http://$formattedHost:$port"
+        return "https://$formattedHost:$port"
     }
 
     fun thumbUrl(serverId: String, widthPx: Int = 480): String =
@@ -357,8 +371,17 @@ class PhotosApiClient(private val settingsStore: SettingsStore) {
         }
     }
 
-    suspend fun pair(host: String, port: Int, pin: String, deviceName: String, deviceId: String? = null): PairResponse =
-        withContext(Dispatchers.IO) {
+    suspend fun pair(
+        host: String,
+        port: Int,
+        pin: String,
+        deviceName: String,
+        deviceId: String? = null,
+        expectedCertFingerprint: String? = null
+    ): VerifiedPairResult = withContext(Dispatchers.IO) {
+        val capturedFp = AtomicReference("")
+        val pairingClient = buildIsolatedPairingOkHttpClient(expectedCertFingerprint, capturedFp)
+        try {
             val body = json.encodeToString(PairRequest(pin = pin, deviceName = deviceName, deviceId = deviceId))
                 .toRequestBody(jsonMediaType)
             val req = Request.Builder()
@@ -366,8 +389,21 @@ class PhotosApiClient(private val settingsStore: SettingsStore) {
                 .header(HEADER_PIN_HOST, "1")
                 .post(body)
                 .build()
-            executeJson(req)
+            val resp: PairResponse = executeJson(req, pairingClient)
+            val verifiedTlsFp = CertificatePinVerifier.normalizeFingerprint(capturedFp.get())
+            if (verifiedTlsFp.isEmpty()) {
+                throw SSLPeerUnverifiedException("맥 서버 TLS 인증서 지문을 확인할 수 없습니다.")
+            }
+            if (!resp.certFingerprint.isNullOrBlank() &&
+                !CertificatePinVerifier.constantTimeMatches(verifiedTlsFp, resp.certFingerprint)
+            ) {
+                throw SSLPeerUnverifiedException("응답 본문의 서버 인증서 지문이 TLS 세션과 일치하지 않습니다.")
+            }
+            VerifiedPairResult(response = resp, pinnedCertFingerprint = verifiedTlsFp)
+        } finally {
+            pairingClient.connectionPool.evictAll()
         }
+    }
 
     suspend fun syncAssets(
         sinceToken: String,
